@@ -326,7 +326,8 @@ from killing a healthy run (a Ctrl+C stamps it `run_cancelled` / invalid):
    plus any active subagents): that stream's final request before the lane's
    starting instant `t*`, which primes the server's KV cache. Every warmup
    request, primers and optional cache-pressure traffic alike, is limited to
-   one output token. With deep histories in real coding traces this is a
+   10 output tokens, enough to run the decode path after the prefill. With
+   deep histories in real coding traces this is a
    meaningful chunk of wall time on its own. Every 30 s the log prints a
    `Phase warmup progress` line with `returned`, `sent`, `in_flight`,
    `errors`, and `elapsed` counts (interval:
@@ -581,14 +582,14 @@ larger of the benchmark grace period and `min(duration, 300s)` unless
 still on the wire when that limit is reached, AIPerf cancels them and the run
 fails with `Accelerated warmup drain timed out before all wire requests
 returned`. Raise `--agentic-warmup-grace-period` (or pass `inf`) if your
-server is slow to drain deep one-token warmup requests.
+server is slow to drain deep short-output (10-token) warmup requests.
 
 #### Optional cache-pressure warmup
 
 Set `--agentic-cache-warmup-duration SECONDS` to add a sustained
 cache-pressure stage after the initial trajectory warmup described above.
 AIPerf continues the same live session trees for that duration with recorded
-idle delays removed and every request limited to one output token. Because
+idle delays removed and every request limited to 10 output tokens. Because
 the delays are removed outright, the system-idle guard is not applied during
 this stage; the per-trace idle cap applies to profiling only, and during
 warmup the system-idle cap only clamps the baseline primer leads. When the
@@ -916,6 +917,14 @@ auto-injects `first_turn_prefix` and you'll never see this error. If you
 genuinely need a different cache-bust target for an ablation
 study, pass `--unsafe-override` and accept the
 `submission_valid: false` stamp.
+
+**"scenario `'inferencex-agentx-mvp'` requires `cache_bust.scope=play`; got `run`"**
+You passed `--cache-bust-scope run`. Under `run`, plays with the same play
+index share one marker, which lets one play warm another play's boilerplate,
+the sharing this scenario's `first_turn_prefix` lock exists to prevent. Drop
+the flag, or pass `--unsafe-override` and accept the
+`submission_valid: false` stamp. See
+[Scope](../reference/cache-bust.md#scope-which-plays-share-a-marker).
 
 **"scenario `'inferencex-agentx-mvp'` forbids client-side input truncation; `--synthesis-max-isl` …"**
 You passed `--synthesis-max-isl <N>`, which drops any trace whose recorded
